@@ -73,7 +73,7 @@ th{color:var(--mute);font-weight:500}
     <h3>Saved responses: <span id="count">0</span></h3>
     <div class="scroll"><table id="table"></table></div>
     <div class="row"><button id="dlcsv" class="primary">Download CSV</button><button id="dljson">Download JSON</button><button id="copy">Copy CSV</button><button id="wipe">Delete all responses</button></div>
-    <p class="note">Conditions: c1 first move in Berlin, c2 first home in Berlin, c3 moving into current home, c4 living in current home, c5 a future move, c6 next home. feedback holds the optional comment after each part. Coding: 0 = not at all, 1 = slightly, 2 = neutral, 3 = very, 4 = extremely. Each maximum rating occupies 1/23 of the map. Shapes fall and press together; compression changes the outline while preserving area. order is the sequence in which shapes were placed; edit_count and edited_at show whether a completed map was edited later (the JSON export keeps each earlier version under edits); word_order is the order the words were shown in. other1 to other3 hold write-in feelings. Responses stay in this browser until you export them.</p>
+    <p class="note">Conditions: c1 first move in Berlin, c2 first home in Berlin, c3 moving into current home, c4 living in current home, c5 a future move, c6 next home. feedback holds the optional comment after each part. not_applicable = 1 when the participant skipped a part as not applying to them; parts never started have no row. Coding: 0 = not at all, 1 = slightly, 2 = neutral, 3 = very, 4 = extremely. Each maximum rating occupies 1/23 of the map. Shapes fall and press together; compression changes the outline while preserving area. order is the sequence in which shapes were placed; edit_count and edited_at show whether a completed map was edited later (the JSON export keeps each earlier version under edits); word_order is the order the words were shown in. other1 to other3 hold write-in feelings. Responses stay in this browser until you export them.</p>
   </details>
 </section>
 
@@ -97,6 +97,8 @@ th{color:var(--mute);font-weight:500}
 <style>
 #box,.mini{border-radius:0!important;background:#fff!important}
 #choices h2{margin:0;outline:none}
+button.quiet{border-style:dashed;color:var(--mute);font-size:15px}
+#naRow{margin-top:18px}
 #fbWrap{max-width:640px;margin:0 0 18px}
 #fbWrap label{font-size:16px;font-weight:600;line-height:1.35}
 #fb{width:100%;margin-top:6px;font-size:16px}
@@ -144,7 +146,7 @@ figcaption{font-size:14px;text-align:center;margin-top:6px;font-weight:600}
     <div id="fbWrap"><label for="fb" id="fbLabel"></label><textarea id="fb" rows="3" maxlength="2000"></textarea><p class="note" id="fbSaved" role="status"></p></div>
     <h2 tabindex="-1" id="chooseTitle">Choose the next part</h2>
     <div id="tags" class="row"></div>
-    <div class="row"><button id="editThis">Edit this map</button><button id="toEnd" class="primary" hidden>Finish</button></div>
+    <div class="row"><button id="editThis">Edit this map</button><button id="toEnd" hidden>Finish survey</button></div>
   </div>
   <p id="prompt"></p>
   <div class="stage">
@@ -157,6 +159,7 @@ figcaption{font-size:14px;text-align:center;margin-top:6px;font-weight:600}
       <p class="hint" id="cardHint"></p>
       <div class="row" id="wordBtns"><button id="skip">Not at all</button></div>
       <div class="row" id="otherBtns" hidden><button id="finish" class="primary">Finish round</button></div>
+      <div class="row" id="naRow"><button id="naBtn" class="quiet">This part does not apply to me</button></div>
       <div id="editPanel" hidden>
         <p class="hint">Tap a shape in the box to change its size or remove it.</p>
         <p class="hint" id="editBack" hidden>When you save or cancel, you will go back to the part you were working on.</p>
@@ -256,7 +259,9 @@ When you are sure of the size, drag the circle into the box. If the word does no
 
 Tap any shape in the box to change its size or remove it. You can also tap a completed map at any time to edit it, and then come back to where you were.
 
-After each part you can write a short comment if you like.`;
+After each part you can write a short comment if you like.
+
+If a part does not apply to you, for example because you have not moved since you came to Berlin, you can skip it. You can also finish the survey at any time.`;
 // ---- Automatic data collection. Fill in ONE of these after setting up the storage (see the setup notes):
 // Google Sheet:  {type:'sheets', url:'https://script.google.com/macros/s/.../exec'}
 // Supabase (EU): {type:'supabase', url:'https://xxxx.supabase.co', key:'public anon key'}
@@ -379,7 +384,7 @@ function historyMaps(exclude){
  for(const rec of rows){
   const fig=document.createElement('figure'),cap=document.createElement('figcaption'),mini=document.createElementNS(NS,'svg');
   mini.setAttribute('class','mini');mini.setAttribute('viewBox','0 0 540 540');
-  cap.textContent=titleOf(rec.condition);fig.append(mini,cap);maps.append(fig);
+  cap.textContent=titleOf(rec.condition)+(rec.not_applicable?' (does not apply)':'');fig.append(mini,cap);maps.append(fig);
   fig.className='editable';fig.tabIndex=0;fig.setAttribute('role','button');fig.setAttribute('aria-label','Edit '+titleOf(rec.condition));
   fig.onclick=()=>tryEdit(rec);fig.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tryEdit(rec)}};
   const items=Object.entries(rec.emotions).filter(([id,v])=>v.level&&(!isOther(id)||v.text?.trim())).sort((a,b)=>a[1].order-b[1].order).map(([id,v],i)=>{
@@ -405,11 +410,11 @@ function nextRound(rec){
  const done=options.every(o=>o.disabled);
  historyMaps(rec);
  $('controls').hidden=true;$('choices').hidden=false;$('s-task').classList.add('review');box.inert=true;
- $('prompt').textContent=titleOf(current)+' · Saved';
+ $('prompt').textContent=titleOf(current)+(rec.not_applicable?' · Does not apply':' · Saved');
  $('fbLabel').textContent=fbQuestion(current);$('fb').value=rec.feedback||'';$('fbSaved').textContent='';
  $('fb').oninput=()=>{clearTimeout(fbTimer);$('fbSaved').textContent='';fbTimer=setTimeout(()=>{saveFeedback(rec,$('fb').value.trim());$('fbSaved').textContent='Saved.'},700)};
  $('fb').onblur=()=>{clearTimeout(fbTimer);saveFeedback(rec,$('fb').value.trim())};
- $('chooseTitle').hidden=done;$('tags').hidden=done;$('toEnd').hidden=!done;
+ $('chooseTitle').hidden=done;$('tags').hidden=done;$('toEnd').hidden=false;resetEnd(done);
  $('tags').replaceChildren();
  for(const o of options){
   const btn=document.createElement('button');btn.disabled=o.disabled;
@@ -431,7 +436,13 @@ function nextRound(rec){
  }
  scrollTo(0,0);$('fb').focus({preventScroll:true})
 }
-$('toEnd').addEventListener('click',()=>{if(lastRec)saveFeedback(lastRec,$('fb').value.trim());clearBox();show('end');historyMaps()});
+let endArmed=0;
+function resetEnd(done){clearTimeout(endArmed);endArmed=0;const b=$('toEnd');b.textContent=done?'Finish':'Finish survey';b.className=done?'primary':''}
+$('toEnd').addEventListener('click',()=>{
+  const done=options.every(o=>o.disabled);
+  if(!done&&!endArmed){$('toEnd').textContent='Finish without the remaining parts? Tap again';endArmed=setTimeout(()=>resetEnd(false),5000);return}
+  if(lastRec)saveFeedback(lastRec,$('fb').value.trim());clearBox();show('end');historyMaps();
+});
 document.querySelector('.demo').innerHTML=`<span><i class="zero" style="width:14px;height:14px"></i>0 Not at all</span>`+LEVELS.map(l=>{const d=Math.round(210*sizes[l.v]);return `<span><i style="width:${d}px;height:${d}px"></i>${l.v} ${l.t}</span>`}).join('');
 
 let otherDismissed=false;
@@ -454,7 +465,7 @@ function showCard(){
   const total=queue.length;card.hidden=false;
   $('noneRow').hidden=phase!=='others'||otherDismissed||!freeOther();
   $('cardHint').hidden=otherDismissed;
-  $('wordBtns').hidden=phase!=='words';$('otherBtns').hidden=phase!=='others';
+  $('wordBtns').hidden=phase!=='words';$('otherBtns').hidden=phase!=='others';$('naRow').hidden=!(phase==='words'||phase==='others');resetNa();
   if(phase==='words'){
     const e=emo(queue[idx]);
     card.className='';card.style.setProperty('--c',e.color);
@@ -708,7 +719,7 @@ function openPicker(id){
   const b=ex||{id,label:e.label,color:e.color,level:0,order:0,text:'',x:.5,y:0};
   pick={id,b,existing:!!ex,level:ex?ex.level:0};
   if(ex)ex.held={x:ex.x,y:ex.y};
-  for(const k of ['wordBtns','otherBtns','cardHint','noneRow','editPanel'])$(k).hidden=true;
+  for(const k of ['wordBtns','otherBtns','cardHint','noneRow','editPanel','naRow'])$(k).hidden=true;
   renderPicker();picker.hidden=false;
   picker.scrollIntoView({block:'nearest',behavior:FAST?'auto':'smooth'});
 }
@@ -932,7 +943,7 @@ function enterEdit(rec){
   $('controls').hidden=false;$('choices').hidden=true;$('s-task').classList.remove('review');box.inert=false;
   loadRecord(rec);
   $('prompt').textContent=question();
-  card.hidden=true;$('cardHint').hidden=true;$('wordBtns').hidden=true;$('otherBtns').hidden=true;$('noneRow').hidden=true;
+  card.hidden=true;$('cardHint').hidden=true;$('wordBtns').hidden=true;$('otherBtns').hidden=true;$('noneRow').hidden=true;$('naRow').hidden=true;
   $('progress').textContent='Editing: '+titleOf(rec.condition);$('barFill').style.width='100%';
   $('editPanel').hidden=false;$('taskMsg').textContent='';$('editBack').hidden=!suspended;
   $('editFbLabel').textContent=fbQuestion(rec.condition);$('editFb').value=rec.feedback||'';
@@ -961,7 +972,7 @@ $('saveEdit').addEventListener('click',()=>{
   if(settleNow)settleNow();
   const rec=editRec;
   (rec.edits=rec.edits||[]).push({saved_at:rec.edited_at||rec.saved_at,emotions:rec.emotions});
-  rec.emotions=collectEmotions();rec.edited_at=stamp(new Date());rec.edit_count=(rec.edit_count||0)+1;rec.area_n=areaN();
+  rec.emotions=collectEmotions();if(blobs.size)rec.not_applicable=0;rec.edited_at=stamp(new Date());rec.edit_count=(rec.edit_count||0)+1;rec.area_n=areaN();
   if(($('editFb').value.trim())!==(rec.feedback||'')){rec.feedback=$('editFb').value.trim();rec.feedback_at=stamp(new Date())}
   store.set('emp.records',records);renderRecords();queueSend(rec);
   leaveEdit(rec);
@@ -973,15 +984,33 @@ $('cancelEdit').addEventListener('click',()=>{
 });
 $('editThis').addEventListener('click',()=>{if(lastRec)tryEdit(lastRec)});
 
+function newRecord(now,pid){
+  return {record_id:uid(),physics:true,scale_max:4,scale_id:"neutral_v1",area_n:areaN(),participant:pid,age:+$('age').value,gender:$('gender').value,gender_text:$('gender').value==='self-describe'?$('genderText').value.trim():'',condition:$('cond').value,condition_label:titleOf($('cond').value),not_applicable:0,feedback:'',
+    trial:records.filter(r=>r.participant===pid).length+1,
+    started_at:stamp(startTime),saved_at:stamp(now),duration_s:Math.round((now-startTime)/1000),
+    word_order:queue.join('|'),emotions:{}};
+}
+// skipping a part that does not apply (tap twice, so it is not done by accident)
+let naArmed=0;
+function resetNa(){clearTimeout(naArmed);naArmed=0;$('naBtn').textContent='This part does not apply to me'}
+onTap($('naBtn'),()=>{
+  if(!(phase==='words'||phase==='others'))return;
+  if(!naArmed){$('naBtn').textContent='Tap again to skip this part';naArmed=setTimeout(resetNa,4000);return}
+  resetNa();
+  if(pick)closePicker(true);
+  if(completed().some(r=>r.condition===$('cond').value))return;
+  const now=new Date(),pid=$('pid').value.trim(),rec=newRecord(now,pid);
+  rec.not_applicable=1;rec.word_order='';
+  clearBox();phase='review';
+  records.push(rec);store.set('emp.records',records);
+  renderRecords();queueSend(rec);nextRound(rec);
+});
 $('finish').addEventListener('click',()=>{
   if([...blobs.values()].some(b=>!b.level)){$('taskMsg').textContent='Please choose a strength for every shape in the box first.';return}
   if(phase!=='others'||completed().some(r=>r.condition===$('cond').value))return;
   if(settleNow)settleNow();phase='review';
   const now=new Date(),pid=$('pid').value.trim();
-  const rec={record_id:uid(),physics:true,scale_max:4,scale_id:"neutral_v1",area_n:areaN(),participant:pid,age:+$('age').value,gender:$('gender').value,gender_text:$('gender').value==='self-describe'?$('genderText').value.trim():'',condition:$('cond').value,condition_label:titleOf($('cond').value),feedback:'',
-    trial:records.filter(r=>r.participant===pid).length+1,
-    started_at:stamp(startTime),saved_at:stamp(now),duration_s:Math.round((now-startTime)/1000),
-    word_order:queue.join('|'),emotions:{}};
+  const rec=newRecord(now,pid);
   rec.emotions=collectEmotions();
   records.push(rec);store.set('emp.records',records);
   renderRecords();queueSend(rec);nextRound(rec);
@@ -997,8 +1026,8 @@ function toCSV(){
   records.forEach(r=>Object.keys(r.emotions).forEach(id=>{if(!ids.includes(id))ids.push(id)}));
   const oth=ids.filter(isOther).sort(),words=ids.filter(id=>!isOther(id)&&id!=='none'),all=[...words,...oth];
   const cols=id=>isOther(id)||id==='other'?[id+'_text',id+'_level',id+'_order']:[id+'_level',id+'_order'];
-  const head=['record_id','participant','age','gender','gender_text','condition','condition_label','trial','started_at','saved_at','duration_s','edit_count','edited_at','feedback','word_order','scale_max','scale_id',...all.flatMap(cols)];
-  const rows=records.map(r=>[r.record_id??'',r.participant,r.age??'',r.gender??'',r.gender_text??'',r.condition,r.condition_label??titleOf(r.condition),r.trial,r.started_at,r.saved_at,r.duration_s,r.edit_count??0,r.edited_at??'',r.feedback??'',r.word_order??'',r.scale_max??4,r.scale_id??'legacy',...all.flatMap(id=>{const v=r.emotions[id];if(!v)return cols(id).map(()=>'');return cols(id).length===3?[v.text||'',v.level,v.order||'']:[v.level,v.order||'']})]);
+  const head=['record_id','participant','age','gender','gender_text','condition','condition_label','not_applicable','trial','started_at','saved_at','duration_s','edit_count','edited_at','feedback','word_order','scale_max','scale_id',...all.flatMap(cols)];
+  const rows=records.map(r=>[r.record_id??'',r.participant,r.age??'',r.gender??'',r.gender_text??'',r.condition,r.condition_label??titleOf(r.condition),r.not_applicable??0,r.trial,r.started_at,r.saved_at,r.duration_s,r.edit_count??0,r.edited_at??'',r.feedback??'',r.word_order??'',r.scale_max??4,r.scale_id??'legacy',...all.flatMap(id=>{const v=r.emotions[id];if(!v)return cols(id).map(()=>'');return cols(id).length===3?[v.text||'',v.level,v.order||'']:[v.level,v.order||'']})]);
   const cell=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   return '﻿'+[head,...rows].map(a=>a.map(cell).join(',')).join('\n');
 }
@@ -1025,8 +1054,8 @@ for(const k of ['pid','cond','age','gender','genderText']){
 const gsync=()=>{$('genderTextWrap').hidden=$('gender').value!=='self-describe'};$('gender').addEventListener('change',gsync);gsync();
 $('pid').addEventListener('keydown',ev=>{if(ev.key==='Enter')ev.preventDefault()});
 const sh=$('shuffle');sh.checked=store.get('emp.shuffle',true);sh.addEventListener('change',()=>store.set('emp.shuffle',sh.checked));
-const it=$('introText');it.value=store.get('emp.intro3',DEFAULT_INTRO);it.addEventListener('input',()=>store.set('emp.intro3',it.value));
-$('resetIntro').addEventListener('click',()=>{it.value=DEFAULT_INTRO;store.set('emp.intro3',DEFAULT_INTRO)});
+const it=$('introText');it.value=store.get('emp.intro4',DEFAULT_INTRO);it.addEventListener('input',()=>store.set('emp.intro4',it.value));
+$('resetIntro').addEventListener('click',()=>{it.value=DEFAULT_INTRO;store.set('emp.intro4',DEFAULT_INTRO)});
 $('emlist').value=listText;
 $('applyEm').addEventListener('click',()=>{const t=$('emlist').value.trim();if(!t)return;listText=t;emotions=parseList(t);store.set('emp.list3',t);$('setMsg').textContent=`Word list applied: ${emotions.length} words.`});
 $('resetEm').addEventListener('click',()=>{$('emlist').value=DEFAULT_LIST});
@@ -1034,7 +1063,7 @@ $('resetEm').addEventListener('click',()=>{$('emlist').value=DEFAULT_LIST});
 const uid=()=>{try{return crypto.randomUUID()}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}};
 // one flat row per record; the latest row for a record_id is the current version
 function flatRow(r){
-  const row={record_id:r.record_id,sent_at:stamp(new Date()),participant:r.participant,age:r.age??'',gender:r.gender??'',gender_text:r.gender_text??'',condition:r.condition,condition_label:r.condition_label??titleOf(r.condition),trial:r.trial,started_at:r.started_at,saved_at:r.saved_at,duration_s:r.duration_s,edit_count:r.edit_count??0,edited_at:r.edited_at??'',feedback:r.feedback??'',word_order:r.word_order??''};
+  const row={record_id:r.record_id,sent_at:stamp(new Date()),participant:r.participant,age:r.age??'',gender:r.gender??'',gender_text:r.gender_text??'',condition:r.condition,condition_label:r.condition_label??titleOf(r.condition),not_applicable:r.not_applicable??0,trial:r.trial,started_at:r.started_at,saved_at:r.saved_at,duration_s:r.duration_s,edit_count:r.edit_count??0,edited_at:r.edited_at??'',feedback:r.feedback??'',word_order:r.word_order??''};
   for(const [id,v] of Object.entries(r.emotions)){if(isOther(id)){row[id+'_text']=v.text||'';row[id+'_level']=v.level;row[id+'_order']=v.order||''}else{row[id+'_level']=v.level;row[id+'_order']=v.order||''}}
   return row;
 }
