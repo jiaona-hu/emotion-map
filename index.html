@@ -102,6 +102,8 @@ th{color:var(--mute);font-weight:500}
 <style>
 #box,.mini{border-radius:0!important;background:#fff!important}
 #choices h2{margin:0;outline:none}
+#finish{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 18px;line-height:1.25}
+#finish small{font-size:12.5px;font-weight:500;opacity:.85}
 button.quiet{border-style:dashed;color:var(--mute);font-size:15px}
 #naRow{margin-top:18px}
 #fbWrap{max-width:640px;margin:0 0 18px}
@@ -163,7 +165,7 @@ figcaption{font-size:14px;text-align:center;margin-top:6px;font-weight:600}
       <div class="row" id="noneRow" hidden><button id="noneOther" type="button">None / Not applicable</button></div>
       <p class="hint" id="cardHint"></p>
       <div class="row" id="wordBtns"><button id="skip">Not at all</button></div>
-      <div class="row" id="otherBtns" hidden><button id="finish" class="primary">Finish round</button></div>
+      <div class="row" id="otherBtns" hidden><button id="finish" class="primary">Finish round<small>takes about 10 seconds</small></button></div>
       <div class="row" id="naRow"><button id="naBtn" class="quiet">This part does not apply to me</button></div>
       <div id="editPanel" hidden>
         <p class="hint">Tap a shape in the box to change its size or remove it.</p>
@@ -1089,13 +1091,19 @@ onTap($('naBtn'),()=>{
 $('finish').addEventListener('click',()=>{
   if([...blobs.values()].some(b=>!b.level)){$('taskMsg').textContent='Please choose a strength for every shape in the box first.';return}
   if(phase!=='others'||completed().some(r=>r.condition===$('cond').value))return;
+  const fb=$('finish');if(fb.disabled)return;
+  // show a waiting state first; the shapes are settled before the map is saved
+  fb.disabled=true;fb.innerHTML='Saving…<small>please wait</small>';
+  setTimeout(()=>{finishRound();fb.disabled=false;fb.innerHTML='Finish round<small>takes about 10 seconds</small>'},60);
+});
+function finishRound(){
   if(settleNow)settleNow();phase='review';
   const now=new Date(),pid=$('pid').value.trim();
   const rec=newRecord(now,pid);
   rec.emotions=collectEmotions();
   records.push(rec);store.set('emp.records',records);
   renderRecords();queueSend(rec);nextRound(rec);
-});
+}
 
 function renderRecords(){
   $('count').textContent=records.length;
