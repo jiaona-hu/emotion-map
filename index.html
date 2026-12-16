@@ -186,10 +186,10 @@ figcaption{font-size:14px;text-align:center;margin-top:6px;font-weight:600}
 .arrow svg{display:block;width:100%;height:100%;animation:nudge .9s ease-in-out infinite}
 @keyframes nudge{50%{transform:translate(5px,-5px)}}
 .hand{position:absolute;right:0;bottom:0;width:50%;pointer-events:none;opacity:.92}
-.hand .index{transform-box:view-box;transform-origin:144px 120px;animation:spreadI 1.8s ease-in-out infinite}
-.hand .thumb{transform-box:view-box;transform-origin:128px 152px;animation:spreadT 1.8s ease-in-out infinite}
-@keyframes spreadI{0%,15%{transform:rotate(-6deg)}55%,70%{transform:rotate(14deg)}100%{transform:rotate(-6deg)}}
-@keyframes spreadT{0%,15%{transform:rotate(6deg)}55%,70%{transform:rotate(-16deg)}100%{transform:rotate(6deg)}}
+.hand .index{transform-box:view-box;transform-origin:102px 76px;animation:spreadI 1.8s ease-in-out infinite}
+.hand .thumb{transform-box:view-box;transform-origin:110px 134px;animation:spreadT 1.8s ease-in-out infinite}
+@keyframes spreadI{0%,15%{transform:rotate(-4deg)}55%,70%{transform:rotate(12deg)}100%{transform:rotate(-4deg)}}
+@keyframes spreadT{0%,15%{transform:rotate(4deg)}55%,70%{transform:rotate(-12deg)}100%{transform:rotate(4deg)}}
 #szStage.pinched .hand,#szStage.ready .hand,#szStage.ready .arrow{display:none}
 .szhint{color:var(--mute);font-size:14px;margin:8px 0 0;min-height:2.6em}
 #picker .row{margin:8px 0 0}
@@ -629,25 +629,17 @@ function removeBlob(id){const b=blobs.get(id);if(!b)return;b.g.remove();blobs.de
 // Pinch sizing: five fixed sizes; level 0 is a dashed "Not at all" circle.
 const ARROW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>';
 const HAND=`<svg class="hand" viewBox="0 0 200 200" aria-hidden="true">
-<g stroke-linecap="round" stroke-linejoin="round">
- <g stroke="#7a5a48" fill="#7a5a48">
-  <path stroke-width="5" d="M118 200 L113 160 C110 136 122 118 142 112 L178 104 C194 108 202 124 202 146 L202 200 Z"/>
-  <g class="thumb"><line x1="128" y1="152" x2="70" y2="126" stroke-width="31"/></g>
-  <line x1="178" y1="112" x2="176" y2="92" stroke-width="25"/>
-  <line x1="164" y1="114" x2="158" y2="90" stroke-width="25"/><line x1="158" y1="90" x2="150" y2="106" stroke-width="23"/>
-  <g class="index"><line x1="144" y1="120" x2="100" y2="44" stroke-width="29"/></g>
+<g stroke-linecap="round" fill="none">
+ <path class="arc" d="M30 84 C16 60 24 36 44 22" stroke="#3b9be8" stroke-width="5"/>
+ <path d="M20 78 L30 90 L37 75" stroke="#3b9be8" stroke-width="5" stroke-linejoin="round"/>
+ <path d="M35 18 L48 20 L42 33" stroke="#3b9be8" stroke-width="5" stroke-linejoin="round"/>
+ <g class="thumb"><line x1="110" y1="134" x2="44" y2="110" stroke="#f0a27d" stroke-width="23"/></g>
+ <g class="index"><line x1="102" y1="76" x2="66" y2="24" stroke="#f0a27d" stroke-width="22"/></g>
+ <path fill="#f0a27d" d="M92 74 Q99 54 113 56 Q121 45 133 51 Q143 45 151 55 Q160 53 164 66 C176 86 187 113 197 141 L201 201 L147 201 C135 181 123 162 111 150 C105 143 101 130 103 118 C105 105 101 88 92 74 Z"/>
+ <g stroke="#d9805c" stroke-width="2">
+  <path d="M112 64 Q117 70 116 78"/><path d="M132 60 Q137 66 136 74"/><path d="M150 63 Q154 69 153 76"/>
+  <path d="M98 140 Q108 140 114 134"/>
  </g>
- <g stroke="#f2d3bd" fill="#f2d3bd">
-  <path stroke-width="0" d="M118 200 L113 160 C110 136 122 118 142 112 L178 104 C194 108 202 124 202 146 L202 200 Z"/>
-  <line x1="178" y1="112" x2="176" y2="92" stroke-width="20"/>
-  <line x1="164" y1="114" x2="158" y2="90" stroke-width="20"/><line x1="158" y1="90" x2="150" y2="106" stroke-width="18"/>
-  <g class="thumb"><line x1="128" y1="152" x2="70" y2="126" stroke-width="26"/><ellipse cx="68" cy="125" rx="8" ry="6" transform="rotate(24 68 125)" fill="#fbe9de" stroke="#c9a28c" stroke-width="1.5"/></g>
-  <g class="index"><line x1="144" y1="120" x2="100" y2="44" stroke-width="24"/><ellipse cx="100" cy="45" rx="6.5" ry="8.5" transform="rotate(-30 100 45)" fill="#fbe9de" stroke="#c9a28c" stroke-width="1.5"/>
-   <path d="M126 92 q5 -2 9 1" fill="none" stroke="#d9b29b" stroke-width="2"/></g>
- </g>
- <path class="arc" d="M60 104 C46 80 62 52 84 42" fill="none" stroke="#3b9be8" stroke-width="5"/>
- <path d="M50 96 L60 108 L66 93" fill="none" stroke="#3b9be8" stroke-width="5"/>
- <path d="M74 36 L88 40 L80 53" fill="none" stroke="#3b9be8" stroke-width="5"/>
 </g>
 </svg>`;
 const dOf=v=>v?.8*sizes[v]/sizes[4]:.15;   // circle width as a share of the sizing area
