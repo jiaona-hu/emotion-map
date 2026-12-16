@@ -257,7 +257,7 @@ const DEFAULT_INTRO=`This survey is about your feelings around moving and living
 
 Tap a word. A dashed circle appears. Pinch it with your thumb and index finger to make it bigger or smaller. There are five sizes, from 0 (not at all) to 4 (extremely). The middle size (2) is neutral.
 
-When you are sure of the size, drag the circle into the box. If the word does not fit at all, press Not at all.
+When you are sure of the size, drag the circle into the box, or press Confirm. If the word does not fit at all, leave the circle at 0 and press Confirm.
 
 Tap any shape in the box to change its size or remove it. You can also tap a completed map at any time to edit it, and then come back to where you were.
 
@@ -732,7 +732,7 @@ function renderPicker(){
   const {b,existing}=pick,oth=isOther(b.id);
   picker.style.setProperty('--c',b.color);
   const q=existing?`Change the size of <u>${esc(b.label)}</u>`:oth?'Name the feeling, then pinch the circle to show how strong it is.':`How strongly ${condOf(curCond()).v} <u>${esc(b.label)}</u>?`;
-  picker.innerHTML=`<p class="q">${q}</p>${oth&&!existing?`<input id="otherTxt" maxlength="40" placeholder="Name this feeling" aria-label="Name this feeling" autocomplete="off" value="${esc(b.text)}">`:''}<div class="lvbar" id="lvbar">${[0,1,2,3,4].map(v=>`<button data-v="${v}"><b>${v}</b>${v?LEVELS[v-1].t:'Not at all'}</button>`).join('')}</div><div id="szStage"><div class="arrow a1">${ARROW}</div><div class="arrow a2">${ARROW}</div><div id="szCirc"></div>${HAND}</div><p class="szhint" id="szHint"></p><p class="szready" id="szReady" role="status"></p><div class="row"><button data-a="back" id="szBack">Cancel</button><button data-a="zero" id="szZero">Not at all</button><button data-a="ok" class="primary" id="szOk">Done</button></div>`;
+  picker.innerHTML=`<p class="q">${q}</p>${oth&&!existing?`<input id="otherTxt" maxlength="40" placeholder="Name this feeling" aria-label="Name this feeling" autocomplete="off" value="${esc(b.text)}">`:''}<div class="lvbar" id="lvbar">${[0,1,2,3,4].map(v=>`<button data-v="${v}"><b>${v}</b>${v?LEVELS[v-1].t:'Not at all'}</button>`).join('')}</div><div id="szStage"><div class="arrow a1">${ARROW}</div><div class="arrow a2">${ARROW}</div><div id="szCirc"></div>${HAND}</div><p class="szhint" id="szHint"></p><p class="szready" id="szReady" role="status"></p><div class="row"><button data-a="back" id="szBack">Cancel</button><button data-a="ok" class="primary" id="szOk">Confirm</button></div>`;
   updateSizer();
 }
 function updateSizer(){
@@ -747,9 +747,8 @@ function updateSizer(){
   st.querySelector('.a2').style.transform=`translate(${-off}px,${off}px) rotate(180deg)`;
   st.classList.toggle('ready',canDrag);
   $('szHint').textContent=existing?'Pinch the circle to make it bigger or smaller, then press Done.':'Pinch the circle with your thumb and index finger to make it bigger or smaller.';
-  $('szReady').textContent=existing?'':level>0?'When you are sure of the size, drag the circle into the box.':'Make the circle bigger first. When you are sure of the size, drag it into the box.';
-  $('szOk').hidden=!existing;
-  $('szZero').hidden=existing||isOther(b.id);
+  $('szReady').textContent=existing?'Press Confirm when you are done.':level>0?'When you are sure of the size, drag the circle into the box, or press Confirm.':isOther(b.id)?'Make the circle bigger, then drag it into the box or press Confirm.':'If this word does not fit at all, press Confirm. Otherwise make the circle bigger first.';
+  $('szOk').textContent=level===0&&!existing&&!isOther(b.id)?'Confirm: Not at all':'Confirm';
 }
 function setLevel(v){v=clamp(v,0,4);if(!pick||v===pick.level)return;pick.level=v;updateSizer()}
 function closePicker(cancel){
@@ -764,7 +763,11 @@ function confirmSize(){
   // existing shapes: apply the new size (0 removes the shape)
   if(!pick)return;
   const {id,b,existing}=pick,v=pick.level;
-  if(!existing)return;
+  if(!existing){
+    // new circle: Confirm does the same as dragging it into the box; size 0 means not at all
+    if(v===0){if(isOther(id))closePicker(true);else notAtAll();return}
+    dropIn();return;
+  }
   if(v===0){closePicker(false);removeBlob(id);return}
   b.level=v;b.g.setAttribute('aria-label',`${b.label}: ${LEVELS[v-1].t}`);
   closePicker(false);
@@ -1059,8 +1062,8 @@ for(const k of ['pid','cond','age','gender','genderText']){
 const gsync=()=>{$('genderTextWrap').hidden=$('gender').value!=='self-describe'};$('gender').addEventListener('change',gsync);gsync();
 $('pid').addEventListener('keydown',ev=>{if(ev.key==='Enter')ev.preventDefault()});
 const sh=$('shuffle');sh.checked=store.get('emp.shuffle',true);sh.addEventListener('change',()=>store.set('emp.shuffle',sh.checked));
-const it=$('introText');it.value=store.get('emp.intro4',DEFAULT_INTRO);it.addEventListener('input',()=>store.set('emp.intro4',it.value));
-$('resetIntro').addEventListener('click',()=>{it.value=DEFAULT_INTRO;store.set('emp.intro4',DEFAULT_INTRO)});
+const it=$('introText');it.value=store.get('emp.intro5',DEFAULT_INTRO);it.addEventListener('input',()=>store.set('emp.intro5',it.value));
+$('resetIntro').addEventListener('click',()=>{it.value=DEFAULT_INTRO;store.set('emp.intro5',DEFAULT_INTRO)});
 $('emlist').value=listText;
 $('applyEm').addEventListener('click',()=>{const t=$('emlist').value.trim();if(!t)return;listText=t;emotions=parseList(t);store.set('emp.list3',t);$('setMsg').textContent=`Word list applied: ${emotions.length} words.`});
 $('resetEm').addEventListener('click',()=>{$('emlist').value=DEFAULT_LIST});
