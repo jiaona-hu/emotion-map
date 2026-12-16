@@ -318,10 +318,20 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const FAST=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isOther=id=>id.startsWith('other');
 // React on the finger lifting, not only on click: some browsers drop the click of a tap that follows soon after a drag.
+// After a tap has been handled, the browser may send a second "click" to whatever now sits under the finger
+// (for example a button that appeared when a panel closed). Ignore clicks that arrive right after a handled tap.
+let tapGuard=0;
+let downEl=null,downAt=0;
+document.addEventListener('pointerdown',e=>{downEl=e.target;downAt=Date.now()},true);
+document.addEventListener('click',e=>{
+  // a real tap has its own finger-down after the last handled tap; a duplicate click does not
+  const own=downAt>tapGuard&&downEl&&(downEl===e.target||e.target.contains(downEl)||downEl.contains(e.target));
+  if(Date.now()-tapGuard<700&&!own){e.preventDefault();e.stopPropagation()}
+},true);
 function onTap(el,fn){
   let down=null,last=0;
   el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:e.target,id:e.pointerId}});
-  el.addEventListener('pointerup',e=>{if(!down||e.pointerId!==down.id)return;const d=down;down=null;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<12){last=Date.now();fn(e,d.t)}});
+  el.addEventListener('pointerup',e=>{if(!down||e.pointerId!==down.id)return;const d=down;down=null;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<12){last=tapGuard=Date.now();fn(e,d.t)}});
   el.addEventListener('pointercancel',()=>{down=null});
   el.addEventListener('click',e=>{if(Date.now()-last<800)return;fn(e,e.target)});
 }
