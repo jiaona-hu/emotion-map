@@ -44,11 +44,13 @@ th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vert
 th{color:var(--mute);font-weight:500}
 #startErr{color:#c0392b;font-weight:500;min-height:1.5em;margin:0}
 #genderTextWrap{margin:0 0 12px}
+#pidHelp{margin:6px 0 4px;font-size:15px}
 </style>
 <section id="s-start">
   <div class="narrow">
     <h1>Emotion map</h1>
-    <label>Participant ID<input id="pid" class="big" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label>Participant ID<input id="pid" class="big" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. DE12999" aria-describedby="pidHelp"></label>
+    <p class="note" id="pidHelp">Make your ID from: the first two letters of your last name + the current month as two digits + any three numbers.<br>Example: Grace Demo in December → <b>DE12999</b></p>
     <p id="startErr" role="status"></p>
     <div class="fields">
       <label>Age<input id="age" class="big" type="number" inputmode="numeric" min="16" max="110" autocomplete="off"></label>
@@ -353,7 +355,10 @@ const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()
 // screens
 function show(name){$('history').hidden=true;for(const s of ['start','intro','task','end'])$('s-'+s).hidden=s!==name;scrollTo(0,0);if(name==='task')requestAnimationFrame(resize)}
 $('toIntro').addEventListener('click',()=>{
-  if(!$('pid').value.trim()){$('startErr').textContent='Please enter a participant ID.';$('pid').focus();return}
+  $('pid').value=$('pid').value.trim().toUpperCase();store.set('emp.pid',$('pid').value);syncConditions();
+  if(!$('pid').value){$('startErr').textContent='Please enter a participant ID.';$('pid').focus();return}
+  const m=$('pid').value.match(/^\p{L}{2}(\d{2})\d{3}$/u);
+  if(!m||+m[1]<1||+m[1]>12){$('startErr').textContent='Please make your ID like this: two letters from your last name, the month as two digits, then three numbers. For example DE12999.';$('pid').focus();return}
   const ag=+$('age').value;
   if(!$('age').value||!(ag>=16&&ag<=110)){$('startErr').textContent='Please enter your age.';$('age').focus();return}
   if(!$('gender').value){$('startErr').textContent='Please choose an answer for gender.';$('gender').focus();return}
