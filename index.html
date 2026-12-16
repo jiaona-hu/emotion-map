@@ -43,6 +43,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--mute);font-weight:500}
 #startErr{color:#c0392b;font-weight:500;min-height:1.5em;margin:0}
+#genderTextWrap{margin:0 0 12px}
 </style>
 <section id="s-start">
   <div class="narrow">
@@ -50,7 +51,12 @@ th{color:var(--mute);font-weight:500}
     <label>Participant ID<input id="pid" class="big" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <p id="startErr" role="status"></p>
     <div class="fields">
-      <label>Condition<select id="cond"><option value="move1">Move 1</option><option value="move2">Move 2</option><option value="move3">Move 3</option><option value="move4">Move 4</option><option value="move5">Move 5</option><option value="now">Right now</option><option value="future5">In 5 years</option><option value="future10">In 10 years</option></select></label>
+      <label>Age<input id="age" class="big" type="number" inputmode="numeric" min="16" max="110" autocomplete="off"></label>
+      <label>Gender<select id="gender" class="big"><option value="">Choose…</option><option value="woman">Woman</option><option value="man">Man</option><option value="non-binary">Non-binary</option><option value="self-describe">Prefer to self-describe</option><option value="no-answer">Prefer not to say</option></select></label>
+    </div>
+    <label id="genderTextWrap" hidden>Please describe<input id="genderText" autocomplete="off" maxlength="60"></label>
+    <div class="fields">
+      <label>Start with<select id="cond"><option value="c1">First move in Berlin</option><option value="c2">First home in Berlin</option><option value="c3">Moving into current home</option><option value="c4">Living in current home</option><option value="c5">A future move</option><option value="c6">Next home</option></select></label>
     </div>
     <div class="row"><button id="toIntro" class="primary">Start</button></div>
   </div>
@@ -60,13 +66,14 @@ th{color:var(--mute);font-weight:500}
     <label>Introduction text<textarea id="introText" rows="8"></textarea></label>
     <div class="row"><button id="resetIntro">Restore default introduction</button></div>
     <label>Emotion words, one per line: word, colour<textarea id="emlist" rows="12" spellcheck="false"></textarea></label>
-    <p class="note">Default: 20 words adapted from the Geneva Emotion Wheel and related scales. Up to three write-in Other feelings are offered after the words.</p>
+    <p class="note">Default: 23 words: 20 adapted from the Geneva Emotion Wheel and related scales, plus Comfort, Safety and Belonging. Up to three write-in Other feelings are offered after the words.</p>
     <div class="row"><button id="applyEm">Apply word list</button><button id="resetEm">Restore default words</button></div>
     <p id="setMsg" class="note" role="status"></p>
+    <p class="note" id="sendStatus"></p>
     <h3>Saved responses: <span id="count">0</span></h3>
     <div class="scroll"><table id="table"></table></div>
     <div class="row"><button id="dlcsv" class="primary">Download CSV</button><button id="dljson">Download JSON</button><button id="copy">Copy CSV</button><button id="wipe">Delete all responses</button></div>
-    <p class="note">Conditions: move1 to move5 = thinking back to that move, now = right now, future5 and future10 = imagining 5 or 10 years from now. Coding: 0 = not at all, 1 = slightly, 2 = neutral, 3 = very, 4 = extremely. Each maximum rating occupies 1/23 of the map. Shapes fall and press together; compression changes the outline while preserving area. order is the sequence in which shapes were placed; edit_count and edited_at show whether a completed map was edited later (the JSON export keeps each earlier version under edits); word_order is the order the words were shown in. other1 to other3 hold write-in feelings. Responses stay in this browser until you export them.</p>
+    <p class="note">Conditions: c1 first move in Berlin, c2 first home in Berlin, c3 moving into current home, c4 living in current home, c5 a future move, c6 next home. feedback holds the optional comment after each part. Coding: 0 = not at all, 1 = slightly, 2 = neutral, 3 = very, 4 = extremely. Each maximum rating occupies 1/23 of the map. Shapes fall and press together; compression changes the outline while preserving area. order is the sequence in which shapes were placed; edit_count and edited_at show whether a completed map was edited later (the JSON export keeps each earlier version under edits); word_order is the order the words were shown in. other1 to other3 hold write-in feelings. Responses stay in this browser until you export them.</p>
   </details>
 </section>
 
@@ -90,6 +97,11 @@ th{color:var(--mute);font-weight:500}
 <style>
 #box,.mini{border-radius:0!important;background:#fff!important}
 #choices h2{margin:0;outline:none}
+#fbWrap{max-width:640px;margin:0 0 18px}
+#fbWrap label{font-size:16px;font-weight:600;line-height:1.35}
+#fb{width:100%;margin-top:6px;font-size:16px}
+#editFb{width:100%;margin-top:6px}
+.szready:empty{display:none}
 #tags button{border-radius:24px;padding:0 16px}
 #tags button:enabled:hover{background:var(--ink);color:var(--bg)}
 #tags button:disabled{background:#e8ebed;color:#727980;opacity:1;border-color:transparent;cursor:not-allowed}
@@ -129,9 +141,10 @@ figcaption{font-size:14px;text-align:center;margin-top:6px;font-weight:600}
 </style>
 <section id="s-task" hidden>
   <div id="choices" hidden>
-    <h2 tabindex="-1" id="chooseTitle">Choose the next condition</h2>
+    <div id="fbWrap"><label for="fb" id="fbLabel"></label><textarea id="fb" rows="3" maxlength="2000"></textarea><p class="note" id="fbSaved" role="status"></p></div>
+    <h2 tabindex="-1" id="chooseTitle">Choose the next part</h2>
     <div id="tags" class="row"></div>
-    <div class="row"><button id="editThis">Edit this map</button></div>
+    <div class="row"><button id="editThis">Edit this map</button><button id="toEnd" class="primary" hidden>Finish</button></div>
   </div>
   <p id="prompt"></p>
   <div class="stage">
@@ -146,8 +159,10 @@ figcaption{font-size:14px;text-align:center;margin-top:6px;font-weight:600}
       <div class="row" id="otherBtns" hidden><button id="finish" class="primary">Finish round</button></div>
       <div id="editPanel" hidden>
         <p class="hint">Tap a shape in the box to change its size or remove it.</p>
+        <p class="hint" id="editBack" hidden>When you save or cancel, you will go back to the part you were working on.</p>
         <p class="hint" id="addHead">To add a feeling that is not on this map, tap it below.</p>
         <div id="addWords"></div>
+        <label for="editFb" id="editFbLabel" class="hint"></label><textarea id="editFb" rows="3" maxlength="2000"></textarea>
         <div class="row"><button id="cancelEdit">Cancel</button><button id="saveEdit" class="primary">Save changes</button></div>
       </div>
       <p id="taskMsg" role="status"></p>
@@ -175,8 +190,6 @@ figcaption{font-size:14px;text-align:center;margin-top:6px;font-weight:600}
 .lvbar button b{font-size:15px}
 .lvbar button.on{background:var(--c);border-color:var(--c);color:#1b2b36;font-weight:600}
 .lvbar button:first-child.on{background:var(--card);border:2px dashed var(--mute);color:var(--ink)}
-.lvbar.locked button{pointer-events:none}
-.lvbar.locked button:not(.on){opacity:.4}
 #szStage{position:relative;aspect-ratio:1;width:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden;border-radius:12px;background:color-mix(in srgb,var(--c) 7%,var(--card))}
 #szCirc{position:absolute;left:50%;top:50%;width:var(--d);height:var(--d);transform:translate(-50%,-50%);border-radius:50%;background:var(--c);transition:width .18s ease-out,height .18s ease-out;display:grid;place-items:center;padding:4px;font-weight:600;font-size:13px;line-height:1.15;color:#23394a;text-align:center;overflow-wrap:anywhere}
 #szCirc.zero{background:none;border:2.5px dashed var(--mute);color:var(--mute);font-size:12px}
@@ -190,8 +203,9 @@ figcaption{font-size:14px;text-align:center;margin-top:6px;font-weight:600}
 .hand .thumb{transform-box:view-box;transform-origin:112px 140px;animation:spreadT 1.8s ease-in-out infinite}
 @keyframes spreadI{0%,15%{transform:rotate(-2deg)}55%,70%{transform:rotate(8deg)}100%{transform:rotate(-2deg)}}
 @keyframes spreadT{0%,15%{transform:rotate(2deg)}55%,70%{transform:rotate(-8deg)}100%{transform:rotate(2deg)}}
-#szStage.pinched .hand,#szStage.ready .hand,#szStage.ready .arrow{display:none}
-.szhint{color:var(--mute);font-size:14px;margin:8px 0 0;min-height:2.6em}
+#szStage.pinched .hand{display:none}
+.szready{font-weight:600;font-size:15px;margin:4px 0 0;min-height:1.4em}
+.szhint{color:var(--mute);font-size:14px;margin:8px 0 0}
 #picker .row{margin:8px 0 0}
 #picker .row button{flex:1}
 .dropghost{position:fixed;z-index:40;pointer-events:none;transform:translate(-50%,-50%);border-radius:50%;background:var(--c);opacity:.92;display:grid;place-items:center;padding:4px;font:600 13px/1.15 Inter,system-ui,sans-serif;color:#23394a;text-align:center;box-shadow:0 10px 24px #0003}
@@ -230,18 +244,27 @@ Disgust, #99b497
 Contempt, #939bc1
 Disappointment, #9dabc9
 Boredom, #a0bfbd
-Embarrassment, #d1a8bc`;
+Embarrassment, #d1a8bc
+Comfort, #f0c3a4
+Safety, #9fc4dc
+Belonging, #e4bd7c`;
 const DEFAULT_INTRO=`Tap a word. A dashed circle appears. Pinch it with your thumb and index finger to make it bigger or smaller. There are five sizes, from 0 (not at all) to 4 (extremely). The middle size (2) is neutral.
 
-Press Confirm, then drag the circle into the box. If the word does not fit, leave the circle at Not at all and press Confirm.
+When you are sure of the size, drag the circle into the box. If the word does not fit at all, press Not at all.
 
-Tap any shape in the box to change its size or remove it before you finish the round. Other feelings are optional. Choose “Finish round” to skip them.
+Tap any shape in the box to change its size or remove it. You can also tap a completed map at any time to edit it, and then come back to where you were.
 
-Choose the next condition after each round. Completed maps will appear below, and you can tap any of them to edit it again.`;
+After each part you can write a short comment if you like.`;
+// ---- Automatic data collection. Fill in ONE of these after setting up the storage (see the setup notes):
+// Google Sheet:  {type:'sheets', url:'https://script.google.com/macros/s/.../exec'}
+// Supabase (EU): {type:'supabase', url:'https://xxxx.supabase.co', key:'public anon key'}
+const COLLECT={type:'',url:'',key:''};
 const OTHER_IDS=['other1','other2','other3'],OTHER_COLORS=['#97c4ce','#d7bfdc','#c3cbad'];
 const LEVELS=['Slightly','Neutral','Very','Extremely'].map((t,i)=>({t,v:i+1}));
 const sizes=[0, .088,.148,.22,.31];
-const areaOf=v=>(sizes[v||2]/sizes[4])**2/23;
+// all words plus three write-ins at the largest size fill the box exactly
+const areaN=()=>emotions.length+OTHER_IDS.length;
+const areaOf=(v,n=areaN())=>(sizes[v||2]/sizes[4])**2/n;
 function makeBlob(id,x,y,A){return {id,x,y,A,anchor:x,r:Math.sqrt(A/Math.PI),held:null}}
 function legacyLayout(list){
  for(let scale=1;;scale*=.96){
@@ -274,9 +297,17 @@ const stamp=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const FAST=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isOther=id=>id.startsWith('other');
+// React on the finger lifting, not only on click: some browsers drop the click of a tap that follows soon after a drag.
+function onTap(el,fn){
+  let down=null,last=0;
+  el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:e.target,id:e.pointerId}});
+  el.addEventListener('pointerup',e=>{if(!down||e.pointerId!==down.id)return;const d=down;down=null;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<12){last=Date.now();fn(e,d.t)}});
+  el.addEventListener('pointercancel',()=>{down=null});
+  el.addEventListener('click',e=>{if(Date.now()-last<800)return;fn(e,e.target)});
+}
 
 const box=$('box'),svg=$('sim'),picker=$('picker'),card=$('card');
-let listText=store.get('emp.list2',DEFAULT_LIST);
+let listText=store.get('emp.list3',DEFAULT_LIST);
 if(listText.startsWith('Joy, #e07b39')&&listText.endsWith('Embarrassment, #87568a'))listText=DEFAULT_LIST;
 let emotions=parseList(listText);
 let blobs=new Map(),orderN=0,startTime=new Date(),suppress=0,pick=null,drag=null;
@@ -296,17 +327,29 @@ function parseList(text){
   });
 }
 const emo=id=>{if(isOther(id)){const i=OTHER_IDS.indexOf(id);return {id,label:'Other',color:OTHER_COLORS[i]}}return emotions.find(e=>e.id===id)};
-const COND={move1:'first',move2:'second',move3:'third',move4:'fourth',move5:'fifth'};
-let editRec=null,lastRec=null;
+// The six conditions: q = question shown during the round, v = verb for the size question, f = topic for the comment box
+const CONDS={
+ c1:{q:'Think back to your first move after you came to Berlin. How did you feel?',v:'did you feel',f:'your first move in Berlin'},
+ c2:{q:'Think back to your first home in Berlin. How did it feel to live there?',v:'did you feel',f:'your first home in Berlin'},
+ c3:{q:'Think back to moving into your current home. How did you feel?',v:'did you feel',f:'moving into your current home'},
+ c4:{q:'Think about living in your current home. How do you feel?',v:'do you feel',f:'living in your current home'},
+ c5:{q:'Imagine that you will move again in the future. How would you feel?',v:'would you feel',f:'a future move'},
+ c6:{q:'Imagine your next home. How do you think it would feel to live there?',v:'would you feel',f:'your next home'}
+};
+let editRec=null,lastRec=null,suspended=null;
 const curCond=()=>editRec?editRec.condition:$('cond').value;
-const tense=()=>{const c=curCond();return COND[c]?'did':c.startsWith('future')?'will':'do'};
-const question=()=>{const c=curCond();if(COND[c])return `Think back to your ${COND[c]} move. How did you feel then?`;if(c==='future5')return 'Imagine yourself five years from now. How do you think you will feel?';if(c==='future10')return 'Imagine yourself ten years from now. How do you think you will feel?';return 'How do you feel right now?'};
+const condOf=c=>CONDS[c]||{q:'How do you feel?',v:'do you feel',f:'this part'};
+const tense=()=>condOf(curCond()).v.split(' ')[0];
+const question=()=>condOf(curCond()).q;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 
 // screens
 function show(name){$('history').hidden=true;for(const s of ['start','intro','task','end'])$('s-'+s).hidden=s!==name;scrollTo(0,0);if(name==='task')requestAnimationFrame(resize)}
 $('toIntro').addEventListener('click',()=>{
   if(!$('pid').value.trim()){$('startErr').textContent='Please enter a participant ID.';$('pid').focus();return}
+  const ag=+$('age').value;
+  if(!$('age').value||!(ag>=16&&ag<=110)){$('startErr').textContent='Please enter your age.';$('age').focus();return}
+  if(!$('gender').value){$('startErr').textContent='Please choose an answer for gender.';$('gender').focus();return}
   syncConditions();if(!$('cond').value)return;
   $('startErr').textContent='';
   $('introQ').textContent=question();
@@ -326,7 +369,7 @@ function syncConditions(){
  $('startErr').textContent=options.every(o=>o.disabled)?'All conditions completed for this participant.':'';
 }
 $('pid').addEventListener('input',syncConditions);
-$('newP').addEventListener('click',()=>{$('pid').value='';store.set('emp.pid','');clearBox();syncConditions();show('start');$('pid').focus()});
+$('newP').addEventListener('click',()=>{for(const k of ['pid','age','gender','genderText']){$(k).value='';store.set('emp.'+k,'')}gsync();suspended=null;clearBox();syncConditions();show('start');$('pid').focus()});
 function historyMaps(exclude){
  const maps=$('maps');maps.replaceChildren();
  const rows=completed().filter(r=>r!==exclude).reverse();
@@ -338,7 +381,7 @@ function historyMaps(exclude){
   fig.className='editable';fig.tabIndex=0;fig.setAttribute('role','button');fig.setAttribute('aria-label','Edit '+titleOf(rec.condition));
   fig.onclick=()=>tryEdit(rec);fig.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tryEdit(rec)}};
   const items=Object.entries(rec.emotions).filter(([id,v])=>v.level&&(!isOther(id)||v.text?.trim())).sort((a,b)=>a[1].order-b[1].order).map(([id,v],i)=>{
-   const b=makeBlob(id,v.anchor??(.25+.5*((i*.618)%1)),0,rec.scale_max===5?Math.PI*([0,.088,.125,.177,.239,.31][v.level]/2)**2:areaOf(v.level));
+   const b=makeBlob(id,v.anchor??(.25+.5*((i*.618)%1)),0,rec.scale_max===5?Math.PI*([0,.088,.125,.177,.239,.31][v.level]/2)**2:areaOf(v.level,rec.area_n||23));
    const g=document.createElementNS(NS,'g');g.setAttribute('class','blob');g.style.setProperty('--c',v.color||emo(id)?.color||'#778899');
    if(v.position)Object.assign(b,v.position);if(v.shape)b.pts=v.shape.map(([x,y])=>({x,y}));b.label=v.text||v.label;b.order=v.order;b.path=document.createElementNS(NS,'path');b.txt=document.createElementNS(NS,'text');
    g.append(b.path,b.txt);mini.append(g);return b
@@ -346,20 +389,32 @@ function historyMaps(exclude){
   if(!rec.physics){const targets=legacyLayout(items);items.forEach((v,i)=>Object.assign(v,targets[i]))}render(items,540)
  }
 }
+const fbQuestion=c=>`Is there anything about ${condOf(c).f} that you would like to share or add? (optional)`;
+let fbTimer=0;
+function saveFeedback(rec,text){
+  if((rec.feedback||'')===text)return;
+  rec.feedback=text;rec.feedback_at=stamp(new Date());
+  store.set('emp.records',records);renderRecords();queueSend(rec);
+}
 function nextRound(rec){
  const current=rec.condition;
  syncConditions();
  lastRec=rec;
- if(options.every(o=>o.disabled)){clearBox();show('end');historyMaps();return}
+ const done=options.every(o=>o.disabled);
  historyMaps(rec);
  $('controls').hidden=true;$('choices').hidden=false;$('s-task').classList.add('review');box.inert=true;
  $('prompt').textContent=titleOf(current)+' · Saved';
+ $('fbLabel').textContent=fbQuestion(current);$('fb').value=rec.feedback||'';$('fbSaved').textContent='';
+ $('fb').oninput=()=>{clearTimeout(fbTimer);$('fbSaved').textContent='';fbTimer=setTimeout(()=>{saveFeedback(rec,$('fb').value.trim());$('fbSaved').textContent='Saved.'},700)};
+ $('fb').onblur=()=>{clearTimeout(fbTimer);saveFeedback(rec,$('fb').value.trim())};
+ $('chooseTitle').hidden=done;$('tags').hidden=done;$('toEnd').hidden=!done;
  $('tags').replaceChildren();
  for(const o of options){
   const btn=document.createElement('button');btn.disabled=o.disabled;
   btn.textContent=(o.disabled?'✓  ':'')+o.textContent;
   btn.onclick=()=>{
    if(o.disabled||phase!=='review')return;
+   saveFeedback(rec,$('fb').value.trim());
    const old=box.getBoundingClientRect();
    $('cond').value=o.value;store.set('emp.cond',o.value);startTask();
    const mini=$('maps').querySelector('.mini');
@@ -372,8 +427,9 @@ function nextRound(rec){
   };
   $('tags').append(btn)
  }
- scrollTo(0,0);$('chooseTitle').focus({preventScroll:true})
+ scrollTo(0,0);$('fb').focus({preventScroll:true})
 }
+$('toEnd').addEventListener('click',()=>{if(lastRec)saveFeedback(lastRec,$('fb').value.trim());clearBox();show('end');historyMaps()});
 document.querySelector('.demo').innerHTML=`<span><i class="zero" style="width:14px;height:14px"></i>0 Not at all</span>`+LEVELS.map(l=>{const d=Math.round(210*sizes[l.v]);return `<span><i style="width:${d}px;height:${d}px"></i>${l.v} ${l.t}</span>`}).join('');
 
 let otherDismissed=false;
@@ -425,7 +481,7 @@ function advance(){
   if(idx>=queue.length)phase='others';
   showCard();
 }
-$('skip').addEventListener('click',()=>{if(pick)closePicker(true);advance();card.focus({preventScroll:true})});
+onTap($('skip'),()=>{if(pick)closePicker(true);advance();card.focus({preventScroll:true})});
 
 
 card.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();placeCurrent()}});
@@ -648,7 +704,7 @@ function openPicker(id){
   if(pick)closePicker(true);
   const ex=blobs.get(id),e=emo(id);
   const b=ex||{id,label:e.label,color:e.color,level:0,order:0,text:'',x:.5,y:0};
-  pick={id,b,existing:!!ex,level:ex?ex.level:0,stage:'size'};
+  pick={id,b,existing:!!ex,level:ex?ex.level:0};
   if(ex)ex.held={x:ex.x,y:ex.y};
   for(const k of ['wordBtns','otherBtns','cardHint','noneRow','editPanel'])$(k).hidden=true;
   renderPicker();picker.hidden=false;
@@ -657,27 +713,27 @@ function openPicker(id){
 function renderPicker(){
   const {b,existing}=pick,oth=isOther(b.id);
   picker.style.setProperty('--c',b.color);
-  const q=existing?`Change the size of <u>${esc(b.label)}</u>`:oth?'Name the feeling, then pinch the circle to show how strong it is.':`How strongly ${tense()} you feel <u>${esc(b.label)}</u>?`;
-  picker.innerHTML=`<p class="q">${q}</p>${oth&&!existing?`<input id="otherTxt" maxlength="40" placeholder="Name this feeling" aria-label="Name this feeling" autocomplete="off" value="${esc(b.text)}">`:''}<div class="lvbar" id="lvbar">${[0,1,2,3,4].map(v=>`<button data-v="${v}"><b>${v}</b>${v?LEVELS[v-1].t:'Not at all'}</button>`).join('')}</div><div id="szStage"><div class="arrow a1">${ARROW}</div><div class="arrow a2">${ARROW}</div><div id="szCirc"></div>${HAND}</div><p class="szhint" id="szHint" role="status"></p><div class="row"><button data-a="back" id="szBack"></button><button data-a="ok" class="primary" id="szOk"></button></div>`;
+  const q=existing?`Change the size of <u>${esc(b.label)}</u>`:oth?'Name the feeling, then pinch the circle to show how strong it is.':`How strongly ${condOf(curCond()).v} <u>${esc(b.label)}</u>?`;
+  picker.innerHTML=`<p class="q">${q}</p>${oth&&!existing?`<input id="otherTxt" maxlength="40" placeholder="Name this feeling" aria-label="Name this feeling" autocomplete="off" value="${esc(b.text)}">`:''}<div class="lvbar" id="lvbar">${[0,1,2,3,4].map(v=>`<button data-v="${v}"><b>${v}</b>${v?LEVELS[v-1].t:'Not at all'}</button>`).join('')}</div><div id="szStage"><div class="arrow a1">${ARROW}</div><div class="arrow a2">${ARROW}</div><div id="szCirc"></div>${HAND}</div><p class="szhint" id="szHint"></p><p class="szready" id="szReady" role="status"></p><div class="row"><button data-a="back" id="szBack">Cancel</button><button data-a="zero" id="szZero">Not at all</button><button data-a="ok" class="primary" id="szOk">Done</button></div>`;
   updateSizer();
 }
 function updateSizer(){
   if(!pick)return;
-  const {b,stage,level}=pick,st=$('szStage'),c=$('szCirc'),Ws=st.clientWidth||270,d=dOf(level)*Ws;
+  const {b,level,existing}=pick,st=$('szStage'),c=$('szCirc'),Ws=st.clientWidth||270,d=dOf(level)*Ws,canDrag=!existing&&level>0;
   c.style.setProperty('--d',d+'px');c.classList.toggle('zero',level===0);
-  c.textContent=level===0?'Not at all':(isOther(b.id)&&!pick.existing?($('otherTxt')?.value.trim()||'Other'):b.label);
-  c.tabIndex=stage==='drag'?0:-1;c.setAttribute('role',stage==='drag'?'button':'img');c.setAttribute('aria-label',level===0?'Not at all':`${b.label}, size ${level}, ${LEVELS[level-1].t}`);
+  c.textContent=level===0?'Not at all':(isOther(b.id)&&!existing?($('otherTxt')?.value.trim()||'Other'):b.label);
+  c.tabIndex=canDrag?0:-1;c.setAttribute('role',canDrag?'button':'img');c.setAttribute('aria-label',level===0?'Not at all':`${b.label}, size ${level}, ${LEVELS[level-1].t}${canDrag?'. Press Enter to put it in the box':''}`);
   for(const btn of $('lvbar').children)btn.classList.toggle('on',+btn.dataset.v===level);
   const off=d/2*.72+18;
   st.querySelector('.a1').style.transform=`translate(${off}px,${-off}px)`;
   st.querySelector('.a2').style.transform=`translate(${-off}px,${off}px) rotate(180deg)`;
-  st.classList.toggle('ready',stage==='drag');$('lvbar').classList.toggle('locked',stage==='drag');
-  $('szHint').textContent=stage==='drag'?'Now drag the circle into the box.':'Pinch the circle with your thumb and index finger to make it bigger or smaller.';
-  $('szOk').hidden=stage==='drag';
-  $('szOk').textContent=level===0?'Confirm: Not at all':`Confirm: ${level} ${LEVELS[level-1].t}`;
-  $('szBack').textContent=stage==='drag'?'Back':'Cancel';
+  st.classList.toggle('ready',canDrag);
+  $('szHint').textContent=existing?'Pinch the circle to make it bigger or smaller, then press Done.':'Pinch the circle with your thumb and index finger to make it bigger or smaller.';
+  $('szReady').textContent=existing?'':level>0?'When you are sure of the size, drag the circle into the box.':'Make the circle bigger first. When you are sure of the size, drag it into the box.';
+  $('szOk').hidden=!existing;
+  $('szZero').hidden=existing||isOther(b.id);
 }
-function setLevel(v){v=clamp(v,0,4);if(!pick||pick.stage!=='size'||v===pick.level)return;pick.level=v;updateSizer()}
+function setLevel(v){v=clamp(v,0,4);if(!pick||v===pick.level)return;pick.level=v;updateSizer()}
 function closePicker(cancel){
   if(!pick)return;
   const ex=pick.existing?blobs.get(pick.id):null;
@@ -687,23 +743,28 @@ function closePicker(cancel){
   else if(phase==='edit'){$('editPanel').hidden=false;renderEditPanel()}
 }
 function confirmSize(){
+  // existing shapes: apply the new size (0 removes the shape)
   if(!pick)return;
   const {id,b,existing}=pick,v=pick.level;
-  if(v===0){
-    const cur=phase==='words'&&id===queue[idx];
-    closePicker(false);if(existing)removeBlob(id);
-    if(cur)advance();
-    card.focus({preventScroll:true});return;
-  }
-  if(isOther(id)&&!existing){const t=$('otherTxt').value.trim();if(!t){$('szHint').textContent='Please name the feeling first.';$('otherTxt').focus();return}b.text=t;b.label=t}
-  if(existing){
-    b.level=v;b.g.setAttribute('aria-label',`${b.label}: ${LEVELS[v-1].t}`);
-    closePicker(false);return;
-  }
-  pick.stage='drag';updateSizer();$('szCirc').focus({preventScroll:true});
+  if(!existing)return;
+  if(v===0){closePicker(false);removeBlob(id);return}
+  b.level=v;b.g.setAttribute('aria-label',`${b.label}: ${LEVELS[v-1].t}`);
+  closePicker(false);
+}
+function notAtAll(){
+  if(!pick)return;
+  const id=pick.id,cur=phase==='words'&&id===queue[idx];
+  closePicker(false);if(cur)advance();
+  card.focus({preventScroll:true});
+}
+function readyToDrop(){
+  if(!pick||pick.existing)return false;
+  if(pick.level===0){$('szReady').textContent='Make the circle bigger first, or press Not at all.';return false}
+  if(isOther(pick.id)){const t=$('otherTxt').value.trim();if(!t){$('szReady').textContent='Please name the feeling first.';$('otherTxt').focus();return false}pick.b.text=t;pick.b.label=t}
+  return true;
 }
 function dropIn(){
-  if(!pick||pick.stage!=='drag')return;
+  if(!readyToDrop())return;
   const {id,b}=pick,v=pick.level,cur=phase==='words'&&id===queue[idx];
   addBlob(b,v);
   if(!b.order)b.order=++orderN;b.level=v;b.g.classList.remove('pending');b.g.setAttribute('aria-label',`${b.label}: ${LEVELS[v-1].t}`);
@@ -711,32 +772,36 @@ function dropIn(){
   if(cur)advance();
   card.focus({preventScroll:true});
 }
-picker.addEventListener('click',ev=>{
-  const btn=ev.target.closest('button');if(!btn||!pick)return;
+onTap(picker,(ev,t)=>{
+  const btn=t.closest('button');if(!btn||!pick)return;
   if(btn.dataset.v!==undefined){setLevel(+btn.dataset.v);return}
   if(btn.dataset.a==='ok')confirmSize();
-  else if(btn.dataset.a==='back'){if(pick.stage==='drag'){pick.stage='size';updateSizer()}else closePicker(true)}
+  else if(btn.dataset.a==='zero')notAtAll();
+  else if(btn.dataset.a==='back')closePicker(true);
 });
 picker.addEventListener('input',ev=>{if(ev.target.id==='otherTxt')updateSizer()});
 picker.addEventListener('keydown',ev=>{
   if(!pick)return;
-  if(ev.target.id==='otherTxt'){if(ev.key==='Enter'){ev.preventDefault();$('szOk').focus()}return}
-  if(pick.stage==='drag'&&ev.target.id==='szCirc'&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();dropIn();return}
-  if(pick.stage==='size'&&(ev.key==='+'||ev.key==='='||ev.key==='ArrowUp'||ev.key==='ArrowRight')&&ev.target.closest('#szStage,#lvbar')){ev.preventDefault();setLevel(pick.level+1)}
-  if(pick.stage==='size'&&(ev.key==='-'||ev.key==='ArrowDown'||ev.key==='ArrowLeft')&&ev.target.closest('#szStage,#lvbar')){ev.preventDefault();setLevel(pick.level-1)}
+  if(ev.target.id==='otherTxt'){if(ev.key==='Enter'){ev.preventDefault();$('lvbar').querySelector('[data-v="2"]').focus()}return}
+  if(ev.target.id==='szCirc'&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();dropIn();return}
+  if((ev.key==='+'||ev.key==='='||ev.key==='ArrowUp'||ev.key==='ArrowRight')&&ev.target.closest('#szStage,#lvbar')){ev.preventDefault();setLevel(pick.level+1)}
+  if((ev.key==='-'||ev.key==='ArrowDown'||ev.key==='ArrowLeft')&&ev.target.closest('#szStage,#lvbar')){ev.preventDefault();setLevel(pick.level-1)}
 });
 // two-finger pinch: about every 40% change in finger distance moves one size step
 picker.addEventListener('pointerdown',ev=>{
   const st=ev.target.closest('#szStage');if(!st||!pick)return;
   ev.preventDefault();
-  if(pick.stage==='drag'){if(ev.target.closest('#szCirc'))startDrop(ev);return}
   try{st.setPointerCapture(ev.pointerId)}catch(e){}
-  touches.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+  touches.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,sx:ev.clientX,sy:ev.clientY,onCirc:!!ev.target.closest('#szCirc')});
   if(touches.size===2){const [a,c]=[...touches.values()];pinch={d0:Math.max(20,Math.hypot(a.x-c.x,a.y-c.y)),l0:pick.level}}
 });
 picker.addEventListener('pointermove',ev=>{
   if(!touches.has(ev.pointerId)||!pick)return;
-  touches.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+  const t0=touches.get(ev.pointerId);t0.x=ev.clientX;t0.y=ev.clientY;
+  if(!pinch&&touches.size===1&&t0.onCirc&&!pick.existing&&Math.hypot(t0.x-t0.sx,t0.y-t0.sy)>8){
+    if(readyToDrop()){touches.clear();startDrop(ev)}else t0.onCirc=false;
+    return;
+  }
   if(pinch&&touches.size>=2){
     const [a,c]=[...touches.values()],r=Math.hypot(a.x-c.x,a.y-c.y)/pinch.d0;
     setLevel(pinch.l0+Math.round(Math.log(r)/Math.log(1.4)));
@@ -748,7 +813,7 @@ picker.addEventListener('pointerup',endTouch);picker.addEventListener('pointerca
 // trackpad pinch and mouse wheel, for testing on a computer
 let wheelAcc=0;
 picker.addEventListener('wheel',ev=>{
-  if(!pick||pick.stage!=='size'||!ev.target.closest('#szStage'))return;
+  if(!pick||!ev.target.closest('#szStage'))return;
   ev.preventDefault();wheelAcc+=ev.deltaY;
   const step=ev.ctrlKey?18:60;
   while(Math.abs(wheelAcc)>=step){setLevel(pick.level+(wheelAcc<0?1:-1));wheelAcc-=Math.sign(wheelAcc)*step;$('szStage').classList.add('pinched')}
@@ -756,21 +821,24 @@ picker.addEventListener('wheel',ev=>{
 for(const t of ['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault());
 // drag the confirmed circle into the box
 function startDrop(ev){
-  const c=$('szCirc'),{b}=pick,v=pick.level,d=2*Math.sqrt(areaOf(v)/Math.PI)*svg.clientWidth;
-  try{c.setPointerCapture(ev.pointerId)}catch(e){}
+  const c=$('szCirc'),st=$('szStage'),{b}=pick,v=pick.level,d=2*Math.sqrt(areaOf(v)/Math.PI)*svg.clientWidth,id=ev.pointerId;
   const gh=document.createElement('div');gh.className='dropghost';gh.style.width=gh.style.height=d+'px';gh.style.left=ev.clientX+'px';gh.style.top=ev.clientY+'px';gh.style.setProperty('--c',b.color);gh.textContent=b.label;document.body.append(gh);
   c.style.visibility='hidden';
-  const move=e=>{gh.style.left=e.clientX+'px';gh.style.top=e.clientY+'px';box.classList.toggle('over',rectHit(e))};
+  const move=e=>{if(e.pointerId!==id)return;gh.style.left=e.clientX+'px';gh.style.top=e.clientY+'px';box.classList.toggle('over',rectHit(e))};
   const up=e=>{
-    c.removeEventListener('pointermove',move);c.removeEventListener('pointerup',up);c.removeEventListener('pointercancel',up);
+    if(e.pointerId!==id)return;
+    removeEventListener('pointermove',move,true);removeEventListener('pointerup',up,true);removeEventListener('pointercancel',up,true);
+    try{st.releasePointerCapture(id)}catch(err){}
     box.classList.remove('over');gh.remove();
-    if(e.type==='pointerup'&&rectHit(e))dropIn();else{c.style.visibility='';$('szHint').textContent='Drop the circle inside the box.'}
+    const hit=e.type==='pointerup'&&rectHit(e);
+    // finish after this event has been handled, so the next tap is not swallowed
+    setTimeout(()=>{if(hit)dropIn();else if(pick){c.style.visibility='';$('szHint').textContent='Drop the circle inside the box.'}},0);
   };
-  c.addEventListener('pointermove',move);c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+  addEventListener('pointermove',move,true);addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);
 }
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&pick)closePicker(true)});
 
-card.addEventListener('click',()=>placeCurrent());
+onTap(card,()=>placeCurrent());
 
 // moving shapes inside the box
 box.addEventListener('pointerdown',ev=>{
@@ -815,17 +883,41 @@ function collectEmotions(){
 }
 // editing a completed map
 function histHint(){
-  const ok=phase==='review';
+  const ok=phase!=='edit';
   $('history').classList.toggle('locked',!ok);
-  $('histHint').textContent=ok?'Tap a map to edit it again.':phase==='edit'?'':'You can edit these maps again after you finish this round.';
+  $('histHint').textContent=phase==='edit'?'':phase==='words'||phase==='others'?'Tap a map to edit it. Afterwards you will come back to this part where you left off.':'Tap a map to edit it again.';
 }
-function tryEdit(rec){if(phase==='review'&&!pick)enterEdit(rec)}
+function tryEdit(rec){
+  if(phase==='edit')return;
+  if(pick)closePicker(true);
+  if(phase==='words'||phase==='others')suspend();
+  else if(phase==='review'&&lastRec)saveFeedback(lastRec,$('fb').value.trim());
+  enterEdit(rec);
+}
+// keep the unfinished part aside while a completed map is edited
+function suspend(){
+  if(raf)cancelAnimationFrame(raf);raf=0;settleNow=null;
+  suspended={map:blobs,queue:[...queue],idx,phase,orderN,startTime,otherDismissed,cond:$('cond').value};
+  for(const b of blobs.values())b.g.remove();
+  blobs=new Map();
+}
+function resume(){
+  const sp=suspended;suspended=null;
+  clearBox();
+  blobs=sp.map;for(const b of blobs.values()){b.held=null;svg.append(b.g)}
+  queue=sp.queue;idx=sp.idx;phase=sp.phase;orderN=sp.orderN;startTime=sp.startTime;otherDismissed=sp.otherDismissed;$('cond').value=sp.cond;
+  show('task');
+  $('controls').hidden=false;$('choices').hidden=true;$('s-task').classList.remove('review');box.inert=false;$('editPanel').hidden=true;
+  $('prompt').textContent=question();$('taskMsg').textContent='';
+  showCard();historyMaps();
+  requestAnimationFrame(()=>{resize();wake()});
+}
 function loadRecord(rec){
   clearBox();
   for(const [id,v] of Object.entries(rec.emotions)){
     if(!v.level||(isOther(id)&&!v.text))continue;
     const e=emo(id),b={id,label:v.text||v.label,color:v.color||e?.color||'#8a9aa3',level:Math.min(4,v.level),order:v.order||0,text:v.text||'',held:null};
-    b.A=areaOf(b.level);b.r=radius(b);
+    b.A=areaOf(b.level,rec.area_n||23);b.r=radius(b);
     if(v.shape){b.pts=v.shape.map(([x,y])=>({x,y,px:x,py:y}));b.bb=[0,0,0,0];const c=centroid(b.pts);b.x=c.x;b.y=c.y}
     else{b.x=clamp(v.position?.x??.5,b.r,1-b.r);b.y=clamp(v.position?.y??1-b.r,b.r,1-b.r);initPts(b)}
     mount(b,false);b.g.setAttribute('aria-label',`${b.label}: ${LEVELS[b.level-1].t}`);
@@ -840,7 +932,8 @@ function enterEdit(rec){
   $('prompt').textContent=question();
   card.hidden=true;$('cardHint').hidden=true;$('wordBtns').hidden=true;$('otherBtns').hidden=true;$('noneRow').hidden=true;
   $('progress').textContent='Editing: '+titleOf(rec.condition);$('barFill').style.width='100%';
-  $('editPanel').hidden=false;$('taskMsg').textContent='';
+  $('editPanel').hidden=false;$('taskMsg').textContent='';$('editBack').hidden=!suspended;
+  $('editFbLabel').textContent=fbQuestion(rec.condition);$('editFb').value=rec.feedback||'';
   renderEditPanel();historyMaps(rec);
   requestAnimationFrame(()=>{resize();wake()});
 }
@@ -856,6 +949,7 @@ function renderEditPanel(){
 }
 function leaveEdit(rec){
   editRec=null;$('editPanel').hidden=true;card.hidden=false;$('cardHint').hidden=false;
+  if(suspended){resume();return}
   phase='review';nextRound(rec);requestAnimationFrame(()=>resize());
 }
 $('saveEdit').addEventListener('click',()=>{
@@ -865,8 +959,9 @@ $('saveEdit').addEventListener('click',()=>{
   if(settleNow)settleNow();
   const rec=editRec;
   (rec.edits=rec.edits||[]).push({saved_at:rec.edited_at||rec.saved_at,emotions:rec.emotions});
-  rec.emotions=collectEmotions();rec.edited_at=stamp(new Date());rec.edit_count=(rec.edit_count||0)+1;
-  store.set('emp.records',records);renderRecords();
+  rec.emotions=collectEmotions();rec.edited_at=stamp(new Date());rec.edit_count=(rec.edit_count||0)+1;rec.area_n=areaN();
+  if(($('editFb').value.trim())!==(rec.feedback||'')){rec.feedback=$('editFb').value.trim();rec.feedback_at=stamp(new Date())}
+  store.set('emp.records',records);renderRecords();queueSend(rec);
   leaveEdit(rec);
 });
 $('cancelEdit').addEventListener('click',()=>{
@@ -881,13 +976,13 @@ $('finish').addEventListener('click',()=>{
   if(phase!=='others'||completed().some(r=>r.condition===$('cond').value))return;
   if(settleNow)settleNow();phase='review';
   const now=new Date(),pid=$('pid').value.trim();
-  const rec={physics:true,scale_max:4,scale_id:"neutral_v1",participant:pid,condition:$('cond').value,
+  const rec={record_id:uid(),physics:true,scale_max:4,scale_id:"neutral_v1",area_n:areaN(),participant:pid,age:+$('age').value,gender:$('gender').value,gender_text:$('gender').value==='self-describe'?$('genderText').value.trim():'',condition:$('cond').value,condition_label:titleOf($('cond').value),feedback:'',
     trial:records.filter(r=>r.participant===pid).length+1,
     started_at:stamp(startTime),saved_at:stamp(now),duration_s:Math.round((now-startTime)/1000),
     word_order:queue.join('|'),emotions:{}};
   rec.emotions=collectEmotions();
   records.push(rec);store.set('emp.records',records);
-  renderRecords();nextRound(rec);
+  renderRecords();queueSend(rec);nextRound(rec);
 });
 
 function renderRecords(){
@@ -900,8 +995,8 @@ function toCSV(){
   records.forEach(r=>Object.keys(r.emotions).forEach(id=>{if(!ids.includes(id))ids.push(id)}));
   const oth=ids.filter(isOther).sort(),words=ids.filter(id=>!isOther(id)&&id!=='none'),all=[...words,...oth];
   const cols=id=>isOther(id)||id==='other'?[id+'_text',id+'_level',id+'_order']:[id+'_level',id+'_order'];
-  const head=['participant','condition','trial','started_at','saved_at','duration_s','edit_count','edited_at','word_order','scale_max','scale_id',...all.flatMap(cols)];
-  const rows=records.map(r=>[r.participant,r.condition,r.trial,r.started_at,r.saved_at,r.duration_s,r.edit_count??0,r.edited_at??'',r.word_order??'',r.scale_max??4,r.scale_id??'legacy',...all.flatMap(id=>{const v=r.emotions[id];if(!v)return cols(id).map(()=>'');return cols(id).length===3?[v.text||'',v.level,v.order||'']:[v.level,v.order||'']})]);
+  const head=['record_id','participant','age','gender','gender_text','condition','condition_label','trial','started_at','saved_at','duration_s','edit_count','edited_at','feedback','word_order','scale_max','scale_id',...all.flatMap(cols)];
+  const rows=records.map(r=>[r.record_id??'',r.participant,r.age??'',r.gender??'',r.gender_text??'',r.condition,r.condition_label??titleOf(r.condition),r.trial,r.started_at,r.saved_at,r.duration_s,r.edit_count??0,r.edited_at??'',r.feedback??'',r.word_order??'',r.scale_max??4,r.scale_id??'legacy',...all.flatMap(id=>{const v=r.emotions[id];if(!v)return cols(id).map(()=>'');return cols(id).length===3?[v.text||'',v.level,v.order||'']:[v.level,v.order||'']})]);
   const cell=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   return '﻿'+[head,...rows].map(a=>a.map(cell).join(',')).join('\n');
 }
@@ -921,19 +1016,56 @@ $('wipe').addEventListener('click',()=>{
   records=[];syncConditions();store.set('emp.records',records);renderRecords();wipeArmed=false;$('wipe').textContent='Delete all responses';$('setMsg').textContent='All saved responses deleted.';
 });
 
-for(const k of ['pid','cond']){
-  const el=$(k);const v=store.get('emp.'+k,null);if(v!=null)el.value=v;if(k==='cond'&&!el.value)el.value='move1';
-  el.addEventListener('input',()=>store.set('emp.'+k,el.value));
+for(const k of ['pid','cond','age','gender','genderText']){
+  const el=$(k);const v=store.get('emp.'+k,null);if(v!=null)el.value=v;if(k==='cond'&&!el.value)el.value='c1';
+  el.addEventListener('input',()=>store.set('emp.'+k,el.value));el.addEventListener('change',()=>store.set('emp.'+k,el.value));
 }
+const gsync=()=>{$('genderTextWrap').hidden=$('gender').value!=='self-describe'};$('gender').addEventListener('change',gsync);gsync();
 $('pid').addEventListener('keydown',ev=>{if(ev.key==='Enter')ev.preventDefault()});
 const sh=$('shuffle');sh.checked=store.get('emp.shuffle',true);sh.addEventListener('change',()=>store.set('emp.shuffle',sh.checked));
-const it=$('introText');it.value=store.get('emp.intro',DEFAULT_INTRO);if(it.value.includes('Tap a shape to edit or remove it.'))it.value=DEFAULT_INTRO;if(!it.value.includes('Pinch'))it.value=DEFAULT_INTRO;if(it.value.includes('Completed maps will appear below.'))it.value=it.value.replace('Completed maps will appear below.','Completed maps will appear below, and you can tap any of them to edit it again.');it.addEventListener('input',()=>store.set('emp.intro',it.value));
-$('resetIntro').addEventListener('click',()=>{it.value=DEFAULT_INTRO;store.set('emp.intro',DEFAULT_INTRO)});
+const it=$('introText');it.value=store.get('emp.intro2',DEFAULT_INTRO);it.addEventListener('input',()=>store.set('emp.intro2',it.value));
+$('resetIntro').addEventListener('click',()=>{it.value=DEFAULT_INTRO;store.set('emp.intro2',DEFAULT_INTRO)});
 $('emlist').value=listText;
-$('applyEm').addEventListener('click',()=>{const t=$('emlist').value.trim();if(!t)return;listText=t;emotions=parseList(t);store.set('emp.list2',t);$('setMsg').textContent=`Word list applied: ${emotions.length} words.`});
+$('applyEm').addEventListener('click',()=>{const t=$('emlist').value.trim();if(!t)return;listText=t;emotions=parseList(t);store.set('emp.list3',t);$('setMsg').textContent=`Word list applied: ${emotions.length} words.`});
 $('resetEm').addEventListener('click',()=>{$('emlist').value=DEFAULT_LIST});
 
-syncConditions();renderRecords();
+const uid=()=>{try{return crypto.randomUUID()}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}};
+// one flat row per record; the latest row for a record_id is the current version
+function flatRow(r){
+  const row={record_id:r.record_id,sent_at:stamp(new Date()),participant:r.participant,age:r.age??'',gender:r.gender??'',gender_text:r.gender_text??'',condition:r.condition,condition_label:r.condition_label??titleOf(r.condition),trial:r.trial,started_at:r.started_at,saved_at:r.saved_at,duration_s:r.duration_s,edit_count:r.edit_count??0,edited_at:r.edited_at??'',feedback:r.feedback??'',word_order:r.word_order??''};
+  for(const [id,v] of Object.entries(r.emotions)){if(isOther(id)){row[id+'_text']=v.text||'';row[id+'_level']=v.level;row[id+'_order']=v.order||''}else{row[id+'_level']=v.level;row[id+'_order']=v.order||''}}
+  return row;
+}
+let outbox=store.get('emp.outbox',[]),sending=false;
+function queueSend(rec){
+  if(!rec.record_id)rec.record_id=uid();
+  outbox=outbox.filter(x=>x.record_id!==rec.record_id);outbox.push(flatRow(rec));store.set('emp.outbox',outbox);
+  flush();
+}
+async function flush(){
+  if(sending||!COLLECT.type||!COLLECT.url||!outbox.length){sendStatus();return}
+  sending=true;
+  while(outbox.length){
+    const row=outbox[0];
+    try{
+      if(COLLECT.type==='sheets'){
+        await fetch(COLLECT.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(row)});
+      }else if(COLLECT.type==='supabase'){
+        const res=await fetch(COLLECT.url.replace(/\/$/,'')+'/rest/v1/responses',{method:'POST',headers:{apikey:COLLECT.key,Authorization:'Bearer '+COLLECT.key,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({record_id:row.record_id,participant:row.participant,condition:row.condition,data:row})});
+        if(!res.ok)throw new Error(res.status);
+      }
+      outbox.shift();store.set('emp.outbox',outbox);
+    }catch(e){break}
+  }
+  sending=false;sendStatus();
+  if(outbox.length)setTimeout(flush,30000);
+}
+function sendStatus(){
+  const el=$('sendStatus');if(!el)return;
+  el.textContent=!COLLECT.type?'Automatic sending is not set up yet. Responses are only kept in this browser.':outbox.length?`Automatic sending is on. ${outbox.length} response(s) waiting to be sent; they will be sent when there is an internet connection.`:'Automatic sending is on. All responses have been sent.';
+}
+addEventListener('online',flush);
+syncConditions();renderRecords();flush();
 }
 </script>
 </body></html>
