@@ -248,7 +248,9 @@ Embarrassment, #d1a8bc
 Comfort, #f0c3a4
 Safety, #9fc4dc
 Belonging, #e4bd7c`;
-const DEFAULT_INTRO=`Tap a word. A dashed circle appears. Pinch it with your thumb and index finger to make it bigger or smaller. There are five sizes, from 0 (not at all) to 4 (extremely). The middle size (2) is neutral.
+const DEFAULT_INTRO=`This survey is about your feelings around moving and living. It has six parts. Three parts are about moving from one home to another. Three parts are about living in a home. Some parts ask about the past, one asks about now, and some ask you to imagine the future.
+
+Tap a word. A dashed circle appears. Pinch it with your thumb and index finger to make it bigger or smaller. There are five sizes, from 0 (not at all) to 4 (extremely). The middle size (2) is neutral.
 
 When you are sure of the size, drag the circle into the box. If the word does not fit at all, press Not at all.
 
@@ -1023,8 +1025,8 @@ for(const k of ['pid','cond','age','gender','genderText']){
 const gsync=()=>{$('genderTextWrap').hidden=$('gender').value!=='self-describe'};$('gender').addEventListener('change',gsync);gsync();
 $('pid').addEventListener('keydown',ev=>{if(ev.key==='Enter')ev.preventDefault()});
 const sh=$('shuffle');sh.checked=store.get('emp.shuffle',true);sh.addEventListener('change',()=>store.set('emp.shuffle',sh.checked));
-const it=$('introText');it.value=store.get('emp.intro2',DEFAULT_INTRO);it.addEventListener('input',()=>store.set('emp.intro2',it.value));
-$('resetIntro').addEventListener('click',()=>{it.value=DEFAULT_INTRO;store.set('emp.intro2',DEFAULT_INTRO)});
+const it=$('introText');it.value=store.get('emp.intro3',DEFAULT_INTRO);it.addEventListener('input',()=>store.set('emp.intro3',it.value));
+$('resetIntro').addEventListener('click',()=>{it.value=DEFAULT_INTRO;store.set('emp.intro3',DEFAULT_INTRO)});
 $('emlist').value=listText;
 $('applyEm').addEventListener('click',()=>{const t=$('emlist').value.trim();if(!t)return;listText=t;emotions=parseList(t);store.set('emp.list3',t);$('setMsg').textContent=`Word list applied: ${emotions.length} words.`});
 $('resetEm').addEventListener('click',()=>{$('emlist').value=DEFAULT_LIST});
