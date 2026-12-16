@@ -44,6 +44,9 @@ th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vert
 th{color:var(--mute);font-weight:500}
 #startErr{color:#c0392b;font-weight:500;min-height:1.5em;margin:0}
 #genderTextWrap{margin:0 0 12px}
+#s-end .narrow{max-width:900px}
+.imgTitle{font-size:22px;margin:22px 0 10px}
+#mapsImg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
 #pidHelp{margin:6px 0 4px;font-size:15px}
 </style>
 <section id="s-start">
@@ -180,6 +183,12 @@ figcaption{font-size:14px;text-align:center;margin-top:6px;font-weight:600}
   <div class="narrow">
     <h1>Thank you</h1>
     <p style="font-size:18px">Your answers have been saved. You can tap any map below to edit it again.</p>
+    <div id="imgWrap" hidden>
+      <h2 class="imgTitle">Your maps</h2>
+      <img id="mapsImg" alt="All your emotion maps, each with the name of its part">
+      <div class="row"><button id="saveImg" class="primary">Save image</button></div>
+      <p class="note">You can also press and hold the picture, then choose Save to Photos.</p>
+    </div>
     <div class="row"><button id="newP">New participant</button></div>
   </div>
 </section>
@@ -446,7 +455,7 @@ function resetEnd(done){clearTimeout(endArmed);endArmed=0;const b=$('toEnd');b.t
 $('toEnd').addEventListener('click',()=>{
   const done=options.every(o=>o.disabled);
   if(!done&&!endArmed){$('toEnd').textContent='Finish without the remaining parts? Tap again';endArmed=setTimeout(()=>resetEnd(false),5000);return}
-  if(lastRec)saveFeedback(lastRec,$('fb').value.trim());clearBox();show('end');historyMaps();
+  if(lastRec)saveFeedback(lastRec,$('fb').value.trim());clearBox();show('end');historyMaps();buildMapsImage();
 });
 document.querySelector('.demo').innerHTML=`<span><i class="zero" style="width:14px;height:14px"></i>0 Not at all</span>`+LEVELS.map(l=>{const d=Math.round(210*sizes[l.v]);return `<span><i style="width:${d}px;height:${d}px"></i>${l.v} ${l.t}</span>`}).join('');
 
@@ -992,6 +1001,70 @@ $('cancelEdit').addEventListener('click',()=>{
 });
 $('editThis').addEventListener('click',()=>{if(lastRec)tryEdit(lastRec)});
 
+// ---- One picture with all of this participant's maps, for them to keep
+let mapsBlob=null;
+function curvePath(ctx,p){
+  const n=p.length;
+  ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);
+  for(let i=0;i<n;i++){
+    const p0=p[(i+n-1)%n],p1=p[i],p2=p[(i+1)%n],p3=p[(i+2)%n];
+    ctx.bezierCurveTo(p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6,p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6,p2[0],p2[1]);
+  }
+  ctx.closePath();
+}
+function drawLabel(ctx,text,x,y,r,x0,y0,S){
+  let f=Math.min(26,Math.max(11,r*.5));
+  const words=text.split(/\s+/);let lines=[text];
+  ctx.font=`600 ${f}px Inter, system-ui, sans-serif`;
+  if(ctx.measureText(text).width>1.8*r&&words.length>1){const m=Math.ceil(words.length/2);lines=[words.slice(0,m).join(' '),words.slice(m).join(' ')]}
+  while(f>11&&Math.max(...lines.map(l=>ctx.measureText(l).width))>1.8*r){f-=1;ctx.font=`600 ${f}px Inter, system-ui, sans-serif`}
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  const w=Math.max(...lines.map(l=>ctx.measureText(l).width)),h=lines.length*f*1.1;
+  x=clamp(x,x0+w/2+6,x0+S-w/2-6);y=clamp(y,y0+h/2+4,y0+S-h/2-4);
+  lines.forEach((l,i)=>{const yy=y+(i-(lines.length-1)/2)*f*1.1;ctx.lineWidth=Math.max(2,f*.18);ctx.strokeStyle='rgba(255,255,255,.55)';ctx.strokeText(l,x,yy);ctx.fillStyle='#23394a';ctx.fillText(l,x,yy)});
+}
+function buildMapsImage(){
+  const order=Object.keys(CONDS),recs=completed().slice().sort((a,b)=>order.indexOf(a.condition)-order.indexOf(b.condition));
+  $('imgWrap').hidden=!recs.length;mapsBlob=null;
+  if(!recs.length)return;
+  const n=recs.length,cols=n<=3?n:3,rows=Math.ceil(n/cols),S=600,pad=44,cap=70,head=110;
+  const cv=document.createElement('canvas');cv.width=cols*S+(cols+1)*pad;cv.height=head+rows*(S+cap)+rows*pad;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.fillStyle='#0c2430';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  ctx.font='700 40px Inter, system-ui, sans-serif';ctx.fillText('My emotion maps',pad,62);
+  ctx.font='400 22px Inter, system-ui, sans-serif';ctx.fillStyle='#5b6d76';ctx.fillText(`${participant()} · ${stamp(new Date()).slice(0,10)}`,pad,96);
+  recs.forEach((rec,i)=>{
+    const x0=pad+(i%cols)*(S+pad),y0=head+Math.floor(i/cols)*(S+cap+pad);
+    ctx.save();ctx.beginPath();ctx.rect(x0,y0,S,S);ctx.clip();
+    if(rec.not_applicable){ctx.fillStyle='#f3f5f6';ctx.fillRect(x0,y0,S,S);ctx.fillStyle='#5b6d76';ctx.font='500 28px Inter, system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('Does not apply',x0+S/2,y0+S/2)}
+    else{
+      const items=Object.entries(rec.emotions).filter(([id,v])=>v.level&&(!isOther(id)||v.text?.trim()));
+      const labels=[];
+      for(const [id,v] of items){
+        const A=areaOf(v.level,rec.area_n||23)*S*S,r=Math.sqrt(A/Math.PI);
+        let pts,cx,cy;
+        if(v.shape&&v.shape.length>2){pts=v.shape.map(([x,y])=>[x0+x*S,y0+y*S]);cx=pts.reduce((a,q)=>a+q[0],0)/pts.length;cy=pts.reduce((a,q)=>a+q[1],0)/pts.length}
+        else{cx=x0+(v.position?.x??.5)*S;cy=y0+(v.position?.y??.5)*S;pts=Array.from({length:28},(_,k)=>[cx+r*Math.cos(k*Math.PI/14),cy+r*Math.sin(k*Math.PI/14)])}
+        ctx.fillStyle=v.color||emo(id)?.color||'#8a9aa3';curvePath(ctx,pts);ctx.fill();
+        labels.push([v.text||v.label,cx,cy,r]);
+      }
+      for(const [t,cx,cy,r] of labels)drawLabel(ctx,t,cx,cy,r,x0,y0,S);
+    }
+    ctx.restore();
+    ctx.strokeStyle='#0c2430';ctx.lineWidth=2;ctx.strokeRect(x0+1,y0+1,S-2,S-2);
+    ctx.fillStyle='#0c2430';ctx.font='600 28px Inter, system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    ctx.fillText(titleOf(rec.condition),x0+S/2,y0+S+44);
+  });
+  cv.toBlob(b=>{mapsBlob=b;if(b)$('mapsImg').src=URL.createObjectURL(b)},'image/png');
+}
+$('saveImg').addEventListener('click',async()=>{
+  if(!mapsBlob)return;
+  const name=`emotion-maps_${participant()||'me'}.png`,file=new File([mapsBlob],name,{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'My emotion maps'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  if(dl){try{await dl.save({filename:name,data:mapsBlob});return}catch(e){}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(mapsBlob);a.download=name;document.body.append(a);a.click();a.remove();
+});
 function newRecord(now,pid){
   return {record_id:uid(),physics:true,scale_max:4,scale_id:"neutral_v1",area_n:areaN(),participant:pid,age:+$('age').value,gender:$('gender').value,gender_text:$('gender').value==='self-describe'?$('genderText').value.trim():'',condition:$('cond').value,condition_label:titleOf($('cond').value),not_applicable:0,feedback:'',
     trial:records.filter(r=>r.participant===pid).length+1,
